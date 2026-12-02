@@ -1,6 +1,7 @@
 import { Credentials } from "../types/Credentials.js";
 import { GameState } from "@shared/types/GameTypes.js";
 import { applyTurnTimeout } from "./applyTurnTimeout.js";
+import { describeError } from "./errorHandler.js";
 import { getDroppedAsset } from "./droppedAssets/getDroppedAsset.js";
 import { sseManager } from "./sseManager.js";
 
@@ -56,7 +57,32 @@ const sweep = async (): Promise<void> => {
       } catch (error) {
         // One asset's SDK failure (expired nonce, 404, etc.) shouldn't
         // block the rest of the sweep.
-        console.warn(`turnTimeoutSweeper: tick failed for ${conn.urlSlug}:${conn.assetId}`, error);
+        const { status, message } = describeError(error);
+        if (/invalid (visitor session|session token)/i.test(message)) {
+          // This visitor's session has ended but their connection is still
+          // registered. Retrying it every tick only fails again and blocks the
+          // sweep for this game, so borrow another player's connection instead.
+          sseManager.markCredentialsRejected(conn);
+          console.info(
+            JSON.stringify({
+              level: "info",
+              event: "sweeper_session_rejected",
+              urlSlug: conn.urlSlug,
+              assetId: conn.assetId,
+            }),
+          );
+          return;
+        }
+        console.warn(
+          JSON.stringify({
+            level: "warn",
+            event: "sweeper_tick_failed",
+            urlSlug: conn.urlSlug,
+            assetId: conn.assetId,
+            status,
+            message,
+          }),
+        );
       }
     }),
   );
@@ -66,7 +92,9 @@ const sweep = async (): Promise<void> => {
 export const startTurnTimeoutSweeper = (): void => {
   if (timer) return;
   timer = setInterval(() => {
-    sweep().catch((error) => console.warn("turnTimeoutSweeper: unexpected failure", error));
+    sweep().catch((error) =>
+      console.warn(JSON.stringify({ level: "warn", event: "sweeper_failed", ...describeError(error) })),
+    );
   }, SWEEP_INTERVAL_MS);
 };
 

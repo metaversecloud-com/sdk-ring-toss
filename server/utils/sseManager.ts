@@ -11,6 +11,8 @@ interface SSEConnection {
   /** Needed so the sweeper can rebuild credentials for SDK calls. */
   profileId: string;
   lastHeartbeatTime: number;
+  /** Set when the API rejected this connection's session; the sweeper stops borrowing it. */
+  credentialsRejected?: boolean;
 }
 
 export interface SSEEvent {
@@ -111,6 +113,15 @@ class SSEManager {
   }
 
   /**
+   * Stop using a connection's credentials for background SDK calls after the
+   * API rejected its session. It keeps receiving events; a reconnect from the
+   * same visitor replaces it with fresh credentials.
+   */
+  markCredentialsRejected(conn: SSEConnection) {
+    conn.credentialsRejected = true;
+  }
+
+  /**
    * Returns one connection per unique `(urlSlug, assetId)` so a background
    * sweeper can act on every active game without duplicating work. The
    * chosen representative connection carries enough credentials to rebuild
@@ -119,6 +130,7 @@ class SSEManager {
   uniqueAssetConnections(): SSEConnection[] {
     const seen = new Map<string, SSEConnection>();
     for (const conn of this.connections) {
+      if (conn.credentialsRejected) continue;
       const key = `${conn.urlSlug}:${conn.assetId}`;
       if (!seen.has(key)) seen.set(key, conn);
     }

@@ -9,6 +9,7 @@ import {
 } from "@shared/types/GameTypes.js";
 import { Credentials } from "../types/Credentials.js";
 import { processGameCompletion } from "./processGameCompletion.js";
+import { describeError } from "./errorHandler.js";
 import { sseManager } from "./sseManager.js";
 
 /**
@@ -48,9 +49,7 @@ export const applyTurnTimeout = async ({
   // Pick a random non-full peg (match the client-side auto-miss behavior
   // in GameBoard.tsx). Falls back to center if every peg is somehow full
   // — same guard the client uses.
-  const availablePegs = PEG_POSITIONS.filter(
-    (p) => gameState.pegs[p].length < MAX_RINGS_PER_PEG,
-  );
+  const availablePegs = PEG_POSITIONS.filter((p) => gameState.pegs[p].length < MAX_RINGS_PER_PEG);
   const peg: PegPosition =
     availablePegs.length > 0 ? availablePegs[Math.floor(Math.random() * availablePegs.length)] : "center";
 
@@ -134,7 +133,9 @@ export const applyTurnTimeout = async ({
       },
       winner,
       callerProfileId: credentials.profileId,
-    }).catch((error) => console.warn("applyTurnTimeout: processGameCompletion failed", error));
+    }).catch((error) =>
+      console.warn("applyTurnTimeout: processGameCompletion failed", JSON.stringify(describeError(error))),
+    );
   }
 
   await droppedAsset.fetchDataObject();

@@ -1,4 +1,5 @@
 import { Credentials } from "../types/Credentials.js";
+import { describeError } from "./errorHandler.js";
 import { getCachedInventoryItems } from "./inventoryCache.js";
 import { VisitorInventoryType } from "@shared/types/GameTypes.js";
 
@@ -45,7 +46,7 @@ export const awardBadge = async ({
 
     return { success: true };
   } catch (error) {
-    console.warn(`Failed to award badge "${badgeName}":`, error);
+    console.warn(`Failed to award badge "${badgeName}":`, JSON.stringify(describeError(error)));
     return { success: false };
   }
 };
