@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import {
+  describeError,
   errorHandler,
   getCredentials,
   getDroppedAsset,
@@ -92,7 +93,7 @@ export const handleStart = async (req: Request, res: Response) => {
       promises.push(
         redVisitor
           .moveVisitor({ shouldTeleportVisitor: true, x: redMat.position.x, y: redMat.position.y - 50 })
-          .catch((error) => console.warn("Failed to move red player to mat:", error)),
+          .catch((error) => console.warn("Failed to move red player to mat:", JSON.stringify(describeError(error)))),
       );
     }
 
@@ -110,7 +111,7 @@ export const handleStart = async (req: Request, res: Response) => {
         promises.push(
           blueVisitor
             .moveVisitor({ shouldTeleportVisitor: true, x: blueMat.position.x, y: blueMat.position.y - 50 })
-            .catch((error) => console.warn("Failed to move blue player to mat:", error)),
+            .catch((error) => console.warn("Failed to move blue player to mat:", JSON.stringify(describeError(error)))),
         );
       }
     }
